@@ -1,0 +1,61 @@
+
+name: Build ZCode CE 4.0.0
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Download ZCode source
+        uses: actions/checkout@v5
+        with:
+          repository: Zcode-CE/Zcode-CE
+          ref: v4.0.0-ce.1
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 10.33.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.14.0
+
+      - name: Check environment
+        run: |
+          node --version
+          pnpm --version
+          uname -m
+          ldd --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build headless server
+        run: |
+          umask 022
+          node scripts/build-zcode.mjs --allow-placeholder-base-url
+
+      - name: Test package
+        run: |
+          export ZCODE_CREDENTIAL_SECRET="$(openssl rand -hex 32)"
+          node scripts/zcode-distribution-smoke.mjs \
+            dist/zcode/releases/4.0.0-ce.1/zcode-4.0.0-ce.1.tar.gz
+
+      - name: Upload installation package
+        uses: actions/upload-artifact@v6
+        with:
+          name: zcode-4.0.0-ce.1-linux-x64
+          path: |
+            dist/zcode/releases/4.0.0-ce.1/zcode-4.0.0-ce.1.tar.gz
+            dist/zcode/releases/4.0.0-ce.1/sha256.txt
+          if-no-files-found: error
